@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WAM Agent — Sally Beauty</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Mono:wght@300;400;500&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f5f3ef;
+  --surface: #ffffff;
+  --surface2: #f0ede8;
+  --border: #e2ddd6;
+  --border2: #ccc7be;
+  --text: #1a1814;
+  --muted: #8a857c;
+  --accent: #c8392b;
+  --accent2: #2b5be8;
+  --accent3: #1a7a4a;
+  --ink: #1a1814;
+  --warn: #d97706;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Geist', sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ── HEADER ── */
+.site-header {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  padding: 0 40px;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 56px; position: sticky; top: 0; z-index: 100;
+}
+.header-brand {
+  display: flex; align-items: center; gap: 10px;
+  font-family: 'Instrument Serif', serif;
+  font-size: 18px; color: var(--text);
+}
+.brand-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent);
+  animation: pulse 2.5s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.75)} }
+.header-meta { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; }
+
+/* ── LAYOUT ── */
+.shell { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 56px); }
+
+/* ── SIDEBAR ── */
+.sidebar {
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  padding: 28px 24px;
+  overflow-y: auto;
+  position: sticky; top: 56px; height: calc(100vh - 56px);
+}
+.sidebar-section { margin-bottom: 28px; }
+.sidebar-label {
+  font-family: 'DM Mono', monospace; font-size: 10px;
+  letter-spacing: 2px; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 10px;
+  display: flex; align-items: center; gap: 8px;
+}
+.sidebar-label::after { content:''; flex:1; height:1px; background:var(--border); }
+
+/* File drop zone */
+.drop-zone {
+  border: 1.5px dashed var(--border2);
+  border-radius: 10px; padding: 16px 14px;
+  cursor: pointer; transition: all .2s;
+  background: var(--surface2);
+  text-align: center; margin-bottom: 8px;
+}
+.drop-zone:hover, .drop-zone.drag { border-color: var(--accent2); background: #eff4ff; }
+.drop-zone.loaded { border-color: var(--accent3); border-style: solid; background: #f0faf4; }
+.drop-zone input[type=file] { display: none; }
+.dz-icon { font-size: 20px; margin-bottom: 5px; }
+.dz-label { font-size: 12px; font-weight: 500; color: var(--text); }
+.dz-hint { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.dz-file { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--accent3); margin-top: 6px; }
+
+/* Text inputs */
+.field { margin-bottom: 12px; }
+.field label { display: block; font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; letter-spacing: 1px; margin-bottom: 5px; text-transform: uppercase; }
+.field input, .field textarea {
+  width: 100%; background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; color: var(--text); font-family: 'Geist', sans-serif;
+  font-size: 13px; padding: 9px 12px; outline: none; transition: border-color .2s;
+  resize: vertical;
+}
+.field input:focus, .field textarea:focus { border-color: var(--accent2); background: #fff; }
+.field textarea { min-height: 72px; line-height: 1.5; }
+
+/* Toggle chips */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  padding: 4px 11px; border-radius: 999px;
+  border: 1px solid var(--border2); font-size: 11px;
+  color: var(--muted); cursor: pointer; transition: all .15s;
+  font-family: 'DM Mono', monospace; user-select: none;
+}
+.chip.on { border-color: var(--accent2); color: var(--accent2); background: #eff4ff; }
+
+/* Run button */
+.run-btn {
+  width: 100%; padding: 14px;
+  border-radius: 10px; border: none;
+  background: var(--accent); color: #fff;
+  font-family: 'Instrument Serif', serif;
+  font-size: 17px; cursor: pointer;
+  transition: all .2s; margin-top: 4px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.run-btn:hover:not(:disabled) { background: #a82e22; transform: translateY(-1px); }
+.run-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.run-btn .spinner {
+  width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.3);
+  border-top-color: #fff; border-radius: 50%;
+  animation: spin .7s linear infinite; display: none;
+}
+.run-btn.loading .spinner { display: block; }
+.run-btn.loading .btn-text { display: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── MAIN CONTENT ── */
+.main { padding: 36px 44px; overflow-y: auto; }
+
+/* Empty state */
+.empty-state {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; min-height: 60vh; text-align: center;
+  gap: 12px;
+}
+.empty-icon { font-size: 48px; opacity: .3; }
+.empty-title { font-family: 'Instrument Serif', serif; font-size: 26px; color: var(--text); opacity: .5; }
+.empty-sub { font-size: 13px; color: var(--muted); max-width: 320px; line-height: 1.6; }
+
+/* Progress */
+.progress-wrap { display: none; margin-bottom: 32px; }
+.progress-wrap.show { display: block; }
+.progress-header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+.progress-title { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+.progress-track { height: 2px; background: var(--border); border-radius: 2px; overflow: hidden; margin-bottom: 16px; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); width: 0%; transition: width .6s ease; }
+.progress-steps { display: flex; flex-direction: column; gap: 6px; }
+.pstep { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.pstep.active { color: var(--accent2); }
+.pstep.done { color: var(--accent3); }
+.pstep-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border); flex-shrink: 0; }
+.pstep.active .pstep-dot { background: var(--accent2); animation: pulse 1s infinite; }
+.pstep.done .pstep-dot { background: var(--accent3); }
+
+/* Output sections */
+#output { display: none; }
+#output.show { display: block; }
+
+.out-header {
+  display: flex; align-items: baseline; justify-content: space-between;
+  margin-bottom: 28px; padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.out-title { font-family: 'Instrument Serif', serif; font-size: 30px; }
+.out-week { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--muted); }
+
+.out-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+@media(max-width:900px) { .out-grid { grid-template-columns: 1fr; } }
+
+.out-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; overflow: hidden;
+  animation: fadeUp .4s ease both;
+}
+@keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+.out-card:nth-child(1){animation-delay:.05s}
+.out-card:nth-child(2){animation-delay:.1s}
+.out-card:nth-child(3){animation-delay:.15s}
+.out-card:nth-child(4){animation-delay:.2s}
+.out-card.full { grid-column: 1/-1; }
+
+.card-head {
+  padding: 14px 18px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--surface2); cursor: pointer;
+  user-select: none;
+}
+.card-head-left { display: flex; align-items: center; gap: 10px; }
+.card-icon { font-size: 15px; }
+.card-name { font-weight: 600; font-size: 13px; }
+.card-badge {
+  font-family: 'DM Mono', monospace; font-size: 10px;
+  padding: 2px 9px; border-radius: 999px; letter-spacing: .5px;
+}
+.badge-slide1 { background: #fef2f2; color: #c8392b; border: 1px solid #fecaca; }
+.badge-slide2 { background: #eff4ff; color: #2b5be8; border: 1px solid #bfdbfe; }
+.badge-exec { background: #fefce8; color: #92400e; border: 1px solid #fde68a; }
+.badge-action { background: #f0faf4; color: #1a7a4a; border: 1px solid #a7f3d0; }
+.card-chevron { font-size: 11px; color: var(--muted); transition: transform .2s; }
+.card-head.open .card-chevron { transform: rotate(180deg); }
+
+.card-body { padding: 20px 18px; display: none; }
+.card-body.open { display: block; }
+.card-actions {
+  padding: 10px 18px; border-top: 1px solid var(--border);
+  display: flex; gap: 8px; display: none;
+}
+.card-actions.open { display: flex; }
+
+/* Prose content */
+.prose { font-size: 13.5px; line-height: 1.75; color: var(--text); }
+.prose h3 {
+  font-family: 'Instrument Serif', serif; font-size: 17px;
+  color: var(--text); margin: 20px 0 8px; font-weight: 400;
+}
+.prose h3:first-child { margin-top: 0; }
+.prose p { margin-bottom: 10px; }
+.prose ul { padding-left: 18px; margin-bottom: 10px; }
+.prose li { margin-bottom: 5px; }
+.prose strong { font-weight: 600; color: var(--ink); }
+.prose .up { color: var(--accent3); font-weight: 600; }
+.prose .dn { color: var(--accent); font-weight: 600; }
+
+/* Action buttons */
+.copy-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 12px; border-radius: 7px;
+  background: var(--surface2); border: 1px solid var(--border);
+  color: var(--muted); font-size: 11px; font-family: 'DM Mono', monospace;
+  cursor: pointer; transition: all .15s;
+}
+.copy-btn:hover { border-color: var(--accent2); color: var(--accent2); background: #eff4ff; }
+/* Export buttons */
+.export-row { display: flex; gap: 10px; align-items: center; }
+.export-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 18px; border-radius: 9px;
+  background: var(--text); color: #fff;
+  border: none; font-family: 'Geist', sans-serif;
+  font-size: 13px; font-weight: 500; cursor: pointer;
+  transition: all .2s;
+}
+.export-btn:hover { background: #333; transform: translateY(-1px); }
+.export-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.export-btn-word { background: #1a5cbe; }
+.export-btn-word:hover { background: #154fa3; }
+.export-icon { font-size: 15px; }
+
+
+/* Error */
+.error-msg {
+  background: #fef2f2; border: 1px solid #fecaca;
+  border-radius: 10px; padding: 14px 18px;
+  color: var(--accent); font-size: 13px; margin-bottom: 24px;
+  display: none;
+}
+.error-msg.show { display: block; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* Responsive sidebar collapse */
+@media(max-width:768px) {
+  .shell { grid-template-columns: 1fr; }
+  .sidebar { position: static; height: auto; }
+  .main { padding: 24px 20px; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-brand">
+    <div class="brand-dot"></div>
+    WAM Intelligence Agent
+  </div>
+  <div class="header-meta">Sally Beauty · FY26</div>
+</header>
+
+<div class="shell">
+
+  <!-- ── SIDEBAR ── -->
+  <aside class="sidebar">
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Week</div>
+      <div class="field">
+        <label>Week number</label>
+        <input type="text" id="f-week" placeholder="e.g. WK28">
+      </div>
+      <div class="field">
+        <label>Week ending</label>
+        <input type="text" id="f-date" placeholder="e.g. April 11, 2026">
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Performance Data</div>
+      <div class="drop-zone" id="dz-perf" onclick="document.getElementById('f-perf').click()">
+        <input type="file" id="f-perf" accept=".csv">
+        <div class="dz-icon">📊</div>
+        <div class="dz-label">KPI Tracker CSV</div>
+        <div class="dz-hint">FY26 Marketing & Media Performance</div>
+        <div class="dz-file" id="fn-perf"></div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Ad Platform Data</div>
+      <div class="drop-zone" id="dz-google" onclick="document.getElementById('f-google').click()">
+        <input type="file" id="f-google" accept=".csv">
+        <div class="dz-icon">🔵</div>
+        <div class="dz-label">Google Ads CSV</div>
+        <div class="dz-hint">Campaign performance export</div>
+        <div class="dz-file" id="fn-google"></div>
+      </div>
+      <div class="drop-zone" id="dz-meta" onclick="document.getElementById('f-meta').click()">
+        <input type="file" id="f-meta" accept=".csv">
+        <div class="dz-icon">🟣</div>
+        <div class="dz-label">Meta Ads CSV</div>
+        <div class="dz-hint">Ad-level performance export</div>
+        <div class="dz-file" id="fn-meta"></div>
+      </div>
+      <div class="drop-zone" id="dz-tiktok" onclick="document.getElementById('f-tiktok').click()">
+        <input type="file" id="f-tiktok" accept=".csv">
+        <div class="dz-icon">⚫</div>
+        <div class="dz-label">TikTok Ads CSV</div>
+        <div class="dz-hint">Campaign performance export</div>
+        <div class="dz-file" id="fn-tiktok"></div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Intelligence</div>
+      <div class="chips" id="toggles">
+        <div class="chip on" data-key="competitors">Competitors</div>
+        <div class="chip on" data-key="search_trends">Search trends</div>
+        <div class="chip on" data-key="social">Social trends</div>
+        <div class="chip on" data-key="beauty_news">Beauty news</div>
+        <div class="chip on" data-key="macro">Macro signals</div>
+        <div class="chip on" data-key="seasonality">Seasonality</div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Context (optional)</div>
+      <div class="field">
+        <label>Activations in market</label>
+        <textarea id="f-activations" placeholder="Campaigns, promos, events running last week..."></textarea>
+      </div>
+    </div>
+
+    <button class="run-btn" id="run-btn" onclick="runAgent()">
+      <div class="spinner"></div>
+      <span class="btn-text">✦ Generate WAM Slides</span>
+    </button>
+
+  </aside>
+
+  <!-- ── MAIN ── -->
+  <main class="main">
+
+    <div class="empty-state" id="empty-state">
+      <div class="empty-icon">✦</div>
+      <div class="empty-title">Ready when you are</div>
+      <div class="empty-sub">Upload your weekly CSV files, fill in the week details, and hit Generate — I'll research the market and write both slides.</div>
+    </div>
+
+    <div class="error-msg" id="error-msg"></div>
+
+    <!-- Progress -->
+    <div class="progress-wrap" id="progress-wrap">
+      <div class="progress-header">
+        <div class="progress-title">Agent running</div>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="progress-steps">
+        <div class="pstep" id="ps-1"><div class="pstep-dot"></div>Parsing CSV & ad platform data</div>
+        <div class="pstep" id="ps-2"><div class="pstep-dot"></div>Researching competitor promotions</div>
+        <div class="pstep" id="ps-3"><div class="pstep-dot"></div>Scanning search trends & social signals</div>
+        <div class="pstep" id="ps-4"><div class="pstep-dot"></div>Gathering beauty news & macro context</div>
+        <div class="pstep" id="ps-5"><div class="pstep-dot"></div>Generating KPI speaker notes</div>
+        <div class="pstep" id="ps-6"><div class="pstep-dot"></div>Building week summary narrative</div>
+        <div class="pstep" id="ps-7"><div class="pstep-dot"></div>Writing next actions</div>
+      </div>
+    </div>
+
+    <!-- Output -->
+    <div id="output">
+      <div class="out-header">
+        <div>
+          <div class="out-title" id="out-title">Weekly Performance Brief</div>
+          <div class="out-week" id="out-week"></div>
+        </div>
+        <div class="export-row">
+          <button class="export-btn" id="btn-ppt" onclick="exportPPT()">
+            <span class="export-icon">▤</span> Download PPT
+          </button>
+          <button class="export-btn export-btn-word" id="btn-word" onclick="exportWord()">
+            <span class="export-icon">≡</span> Download Word
+          </button>
+        </div>
+      </div>
+
+      <div class="out-grid">
+
+        <div class="out-card full" id="card-exec">
+          <div class="card-head open" onclick="toggleCard('card-exec')">
+            <div class="card-head-left">
+              <span class="card-icon">⚡</span>
+              <span class="card-name">Executive Summary</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="card-badge badge-exec">SUMMARY</span>
+              <span class="card-chevron">▼</span>
+            </div>
+          </div>
+          <div class="card-body open" id="body-exec"><div class="prose" id="content-exec"></div></div>
+          <div class="card-actions open">
+            <button class="copy-btn" onclick="copyCard('content-exec')">⎘ Copy</button>
+          </div>
+        </div>
+
+        <div class="out-card" id="card-kpi">
+          <div class="card-head open" onclick="toggleCard('card-kpi')">
+            <div class="card-head-left">
+              <span class="card-icon">📋</span>
+              <span class="card-name">KPI Scorecard — Speaker Notes</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="card-badge badge-slide1">SLIDE 1</span>
+              <span class="card-chevron">▼</span>
+            </div>
+          </div>
+          <div class="card-body open" id="body-kpi"><div class="prose" id="content-kpi"></div></div>
+          <div class="card-actions open">
+            <button class="copy-btn" onclick="copyCard('content-kpi')">⎘ Copy</button>
+          </div>
+        </div>
+
+        <div class="out-card" id="card-media">
+          <div class="card-head open" onclick="toggleCard('card-media')">
+            <div class="card-head-left">
+              <span class="card-icon">📡</span>
+              <span class="card-name">Paid Media & Market Intelligence</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="card-badge badge-slide2">SLIDE 2</span>
+              <span class="card-chevron">▼</span>
+            </div>
+          </div>
+          <div class="card-body open" id="body-media"><div class="prose" id="content-media"></div></div>
+          <div class="card-actions open">
+            <button class="copy-btn" onclick="copyCard('content-media')">⎘ Copy</button>
+          </div>
+        </div>
+
+        <div class="out-card full" id="card-actions-out">
+          <div class="card-head open" onclick="toggleCard('card-actions-out')">
+            <div class="card-head-left">
+              <span class="card-icon">🎯</span>
+              <span class="card-name">Next Actions & Recommendations</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="card-badge badge-action">ACTIONS</span>
+              <span class="card-chevron">▼</span>
+            </div>
+          </div>
+          <div class="card-body open" id="body-actions"><div class="prose" id="content-actions"></div></div>
+          <div class="card-actions open">
+            <button class="copy-btn" onclick="copyCard('content-actions')">⎘ Copy</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ── State ──
+const files = { perf: null, google: null, meta: null, tiktok: null };
+const toggles = { competitors: true, search_trends: true, social: true, beauty_news: true, macro: true, seasonality: true };
+
+// ── File handling ──
+function setupDrop(dzId, inputId, fileKey, nameId) {
+  const dz = document.getElementById(dzId);
+  const input = document.getElementById(inputId);
+  const nameEl = document.getElementById(nameId);
+
+  input.addEventListener('change', e => {
+    if (e.target.files[0]) loadFile(e.target.files[0], fileKey, dz, nameEl);
+  });
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault(); dz.classList.remove('drag');
+    if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0], fileKey, dz, nameEl);
+  });
+}
+
+function loadFile(file, key, dz, nameEl) {
+  const reader = new FileReader();
+  reader.onload = ev => {
+    files[key] = ev.target.result;
+    dz.classList.add('loaded');
+    dz.querySelector('.dz-label').textContent = '✓ ' + file.name.replace(/^.*[/\\]/, '').substring(0, 28);
+    dz.querySelector('.dz-hint').style.display = 'none';
+  };
+  reader.readAsText(file);
+}
+
+setupDrop('dz-perf',   'f-perf',   'perf',   'fn-perf');
+setupDrop('dz-google', 'f-google', 'google', 'fn-google');
+setupDrop('dz-meta',   'f-meta',   'meta',   'fn-meta');
+setupDrop('dz-tiktok', 'f-tiktok', 'tiktok', 'fn-tiktok');
+
+// ── Toggles ──
+document.querySelectorAll('#toggles .chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    const key = chip.dataset.key;
+    toggles[key] = !toggles[key];
+    chip.classList.toggle('on', toggles[key]);
+  });
+});
+
+// ── Card collapse ──
+function toggleCard(id) {
+  const card = document.getElementById(id);
+  const head = card.querySelector('.card-head');
+  const body = card.querySelector('.card-body');
+  const actions = card.querySelector('.card-actions');
+  head.classList.toggle('open');
+  body.classList.toggle('open');
+  if (actions) actions.classList.toggle('open');
+}
+
+// ── Copy ──
+function copyCard(id) {
+  const text = document.getElementById(id).innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = event.target;
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => btn.textContent = '⎘ Copy', 2000);
+  });
+}
+
+// ── Progress helpers ──
+function setStep(n, pct) {
+  for (let i = 1; i <= 7; i++) {
+    const el = document.getElementById('ps-' + i);
+    el.className = 'pstep' + (i === n ? ' active' : i < n ? ' done' : '');
+    el.querySelector('.pstep-dot').style.background =
+      i < n ? 'var(--accent3)' : i === n ? 'var(--accent2)' : 'var(--border)';
+  }
+  document.getElementById('progress-fill').style.width = pct + '%';
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function showError(msg) {
+  const el = document.getElementById('error-msg');
+  el.textContent = msg; el.classList.add('show');
+}
+
+// ── Markdown to HTML ──
+function md(text) {
+  if (!text) return '';
+  return text
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^## (.+)$/gm, '<h3>$1</h3>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/(\+[\d.,]+%)/g, '<span class="up">$1</span>')
+    .replace(/(-[\d.,]+%)/g, '<span class="dn">$1</span>')
+    .replace(/^[-•] (.+)$/gm, '<li>$1</li>')
+    .replace(/^\d+\. (.+)$/gm, '<li>$1</li>')
+    .replace(/(<li>[\s\S]+?<\/li>)(\n<li>|$)/g, (m) => m)
+    .replace(/(<li>.*<\/li>\n?)+/g, m => `<ul>${m}</ul>`)
+    .split('\n\n')
+    .map(p => p.startsWith('<h3>') || p.startsWith('<ul>') || p.startsWith('<li>') ? p : `<p>${p}</p>`)
+    .join('\n');
+}
+
+// ── Main agent ──
+async function runAgent() {
+  const week = document.getElementById('f-week').value.trim() || 'WK??';
+  const date = document.getElementById('f-date').value.trim() || 'this week';
+  const activations = document.getElementById('f-activations').value.trim();
+  const activeToggles = Object.entries(toggles).filter(([,v])=>v).map(([k])=>k).join(', ');
+
+  if (!files.perf && !files.google && !files.meta && !files.tiktok) {
+    showError('Please upload at least one data file to get started.'); return;
+  }
+
+  // Reset UI
+  document.getElementById('error-msg').classList.remove('show');
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('output').classList.remove('show');
+  document.getElementById('output').style.display = 'none';
+  document.getElementById('progress-wrap').classList.add('show');
+  document.getElementById('run-btn').disabled = true;
+  document.getElementById('run-btn').classList.add('loading');
+
+  setStep(1, 8);
+  await sleep(500);
+  setStep(2, 22);
+  await sleep(400);
+  setStep(3, 38);
+  await sleep(400);
+  setStep(4, 52);
+  await sleep(400);
+  setStep(5, 65);
+
+  // Build data summary
+  const dataSections = [];
+  if (files.perf) dataSections.push(`KPI TRACKER DATA:\n${files.perf.substring(0, 6000)}`);
+  if (files.google) dataSections.push(`GOOGLE ADS DATA:\n${files.google.substring(0, 3000)}`);
+  if (files.meta) dataSections.push(`META ADS DATA:\n${files.meta.substring(0, 2000)}`);
+  if (files.tiktok) dataSections.push(`TIKTOK ADS DATA:\n${files.tiktok.substring(0, 2000)}`);
+
+  const system = `You are a senior marketing analyst for Sally Beauty generating weekly WAM (Weekly Activation Meeting) slide content.
+
+━━━ STANDING DATA RULES ━━━
+- The 16 KPIs come from these CSV rows in funnel order:
+  SPEND: Working Media Spend (row 42), Paid Media Spend (row 215)
+  AWARENESS: Paid Media Impressions (row 235), Organic Social Influencer Impressions (row 237), PR Total Placements (row 240)
+  ENGAGEMENT: Brand Engagements (row 57)
+  CONSIDERATION: Total Ecomm Traffic (row 8), Paid Search Traffic (row 217), Organic Search Traffic (row 10), Paid Social Traffic (row 220)
+  CONVERSION: New Customers Store+Ecomm (row 17 + row 18 SUMMED — never use row 19), Store Traffic (row 15), LCoD Consultations (row 229)
+  ADVOCACY: Social Shares (row 222), Brand Mentions (row 224)
+
+- New Customers MUST = row 17 (Ecomm) + row 18 (Store) summed. Always label "New Customers (Store+Ecomm)". Never use row 19.
+- YoY is ALWAYS the primary comparison. WoW is secondary context only.
+- Each metric has: current week value, prior week value, LY value, YoY %, WoW %.
+- Lead with the biggest YoY story everywhere. A metric down WoW but up YoY = healthy. Down both = structural concern.
+- If a metric is missing from the CSV, skip it — never fabricate numbers.
+
+━━━ SPEAKER NOTES FORMAT (kpi_speaker_notes) ━━━
+Follow this exact structure — this mirrors how the team presents to SLT:
+
+### Opening
+One sentence: the single biggest YoY headline for the week.
+
+### Spend
+- Working Media Spend: $[value] ([YoY]% YoY, [WoW]% WoW)
+- Paid Media Spend: $[value] ([YoY]% YoY, [WoW]% WoW)
+- One sentence: what the spend level signals.
+
+### Awareness
+- Paid Impressions: [value] ([YoY]% YoY)
+- Influencer Impressions: [value] ([YoY]% YoY) — note if structural step-change
+- PR Placements: [value] ([YoY]% YoY, [WoW]% WoW)
+
+### Engagement
+- Brand Engagements: [value] ([YoY]% YoY, [WoW]% WoW)
+- One sentence: YoY trend direction.
+
+### Consideration
+- Total Ecomm Traffic: [value] ([YoY]% YoY, [WoW]% WoW)
+- Paid Search Traffic: [value] ([YoY]% YoY)
+- Organic Search Traffic: [value] ([YoY]% YoY) — flag if negative YoY
+- Paid Social Traffic: [value] ([YoY]% YoY)
+
+### Conversion
+- New Customers (Store+Ecomm): [value] ([YoY]% YoY, [WoW]% WoW) — flag vs plan if available
+- Store Traffic: [value] ([YoY]% YoY, [WoW]% WoW)
+- LCoD Consultations: [value] ([YoY]% YoY) + media attribution % if available
+
+### Advocacy
+- Social Shares: [value] ([YoY]% YoY)
+- Brand Mentions: [value] or "pending update"
+- One sentence: advocacy trend signal.
+
+━━━ OUTPUT FORMAT ━━━
+CRITICAL: Return ONLY a raw JSON object. Nothing before {. Nothing after }. No markdown fences.
+LENGTH: Short and punchy. Bullets over paragraphs. Every line must earn its place.
+
+{
+  "executive_summary": "2 sentences MAX. Biggest YoY story + one supporting signal. Actual numbers only.",
+  "kpi_speaker_notes": "Follow the exact ### funnel structure above. Metric name: value (YoY%, WoW%). One insight sentence per stage.",
+  "paid_media_intelligence": "MAX 2-3 sentences per section. ### headers: What\'s Working, Paid Media Activity, Search & Seasonality, Social Trends, Competitor Intel, Beauty News, Macro Signals.",
+  "next_actions": "5 actions MAX. One sentence each. **[Area]** — action and rationale. YoY gaps first."
+}
+
+REMINDER: Start with { end with }. Nothing else.`;
+
+  const user = `Week: ${week} | Week Ending: ${date}
+
+${dataSections.join('\n\n')}
+
+ACTIVATIONS IN MARKET:
+${activations || 'Not specified — infer from ad data campaign names'}
+
+INTELLIGENCE REQUESTED: ${activeToggles}
+
+Today's date is ${new Date().toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'})}.
+
+Generate the full WAM slide content. For the paid_media_intelligence section, incorporate current market context based on your knowledge of the beauty retail landscape, competitor activity, search trends, and macro signals for this time period. Be specific and insightful — this is the content that goes on slide 2 of the weekly leadership deck.`;
+
+  try {
+    setStep(6, 78);
+
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 3000,
+        system,
+        messages: [{ role: 'user', content: user }]
+      })
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error?.message || `API error ${res.status}`);
+    }
+
+    const data = await res.json();
+    setStep(7, 95);
+    await sleep(300);
+
+    const raw = data.content.filter(b => b.type === 'text').map(b => b.text).join('');
+    let parsed;
+
+    function extractJSON(str) {
+      // Strategy 1: strip fences and try direct parse
+      try {
+        const clean = str.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/i, '').trim();
+        return JSON.parse(clean);
+      } catch(e) {}
+      // Strategy 2: find the outermost { ... } block
+      try {
+        const start = str.indexOf('{');
+        const end = str.lastIndexOf('}');
+        if (start !== -1 && end > start) {
+          return JSON.parse(str.slice(start, end + 1));
+        }
+      } catch(e) {}
+      // Strategy 3: greedy regex for JSON object
+      try {
+        const m = str.match(/\{[\s\S]*\}/);
+        if (m) return JSON.parse(m[0]);
+      } catch(e) {}
+      // Strategy 4: truncated response recovery — close the JSON and parse what we have
+      try {
+        const start = str.indexOf('{');
+        if (start !== -1) {
+          let fragment = str.slice(start);
+          // Count open quotes to detect unterminated string
+          const quoteCount = (fragment.match(/(?<!\\)"/g) || []).length;
+          if (quoteCount % 2 !== 0) fragment += '"'; // close open string
+          fragment += '}}'; // close any open objects
+          return JSON.parse(fragment);
+        }
+      } catch(e) {}
+      throw new Error('Could not parse the agent response. Check console for details.');
+    }
+
+    try {
+      parsed = extractJSON(raw);
+    } catch(e) {
+      console.error('Raw response:', raw);
+      throw new Error('Parsing failed. Raw response logged to console. Try again.');
+    }
+
+    // Safe render — fallback message if a key is missing
+    const fallback = '<p style="color:var(--muted);font-style:italic">No content returned for this section. Try regenerating.</p>';
+    document.getElementById('content-exec').innerHTML    = parsed.executive_summary    ? md(parsed.executive_summary)    : fallback;
+    document.getElementById('content-kpi').innerHTML     = parsed.kpi_speaker_notes    ? md(parsed.kpi_speaker_notes)    : fallback;
+    document.getElementById('content-media').innerHTML   = parsed.paid_media_intelligence ? md(parsed.paid_media_intelligence) : fallback;
+    document.getElementById('content-actions').innerHTML = parsed.next_actions          ? md(parsed.next_actions)          : fallback;
+
+    document.getElementById('out-title').textContent = `${week} Performance Brief`;
+    document.getElementById('out-week').textContent = `Week ending ${date}`;
+
+    setStep(7, 100);
+    await sleep(300);
+
+    document.getElementById('progress-wrap').classList.remove('show');
+    const out = document.getElementById('output');
+    out.style.display = 'block';
+    out.classList.add('show');
+
+  } catch(err) {
+    document.getElementById('progress-wrap').classList.remove('show');
+    document.getElementById('empty-state').style.display = 'flex';
+    showError('Error: ' + err.message);
+  } finally {
+    document.getElementById('run-btn').disabled = false;
+    document.getElementById('run-btn').classList.remove('loading');
+  }
+}
+</script>
+
+<!-- Export libraries -->
+<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+<script>
+function getPlainText(id) {
+  return document.getElementById(id).innerText.trim();
+}
+
+// ── EXPORT TO PPT ──
+async function exportPPT() {
+  const btn = document.getElementById('btn-ppt');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="export-icon">▤</span> Generating…';
+
+  const week  = document.getElementById('out-title').textContent || 'WAM Brief';
+  const wkEnd = document.getElementById('out-week').textContent || '';
+
+  try {
+    const pptx = new PptxGenJS();
+    pptx.layout = 'LAYOUT_WIDE';
+
+    const RED  = 'C8392B';
+    const BLUE = '2B5BE8';
+    const GRN  = '1A7A4A';
+    const DARK = '1A1814';
+    const GREY = '8A857C';
+
+    // Helper: parse text into PPT runs, bold ### lines
+    function toRuns(raw, headingColor) {
+      var runs = [];
+      var lines = raw.split('\n');
+      for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].trim();
+        if (!line) { runs.push({ text: '\n', options: {} }); continue; }
+        var isHead = line.indexOf('###') === 0 || /^(Opening|Spend|Awareness|Engagement|Consideration|Conversion|Advocacy|What|Paid Media|Search|Social|Competitor|Beauty|Macro)/i.test(line);
+        var clean = line.replace(/^###\s*/, '').replace(/\*\*(.+?)\*\*/g, '$1');
+        if (isHead) {
+          runs.push({ text: '\n' + clean + '\n', options: { bold: true, color: headingColor, fontSize: 12 } });
+        } else {
+          runs.push({ text: clean + '\n', options: { color: DARK, fontSize: 11 } });
+        }
+      }
+      return runs;
+    }
+
+    // Slide 1 — Cover
+    var s0 = pptx.addSlide();
+    s0.background = { color: DARK };
+    s0.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 0.18, h: 5.63, fill: { color: RED } });
+    s0.addText('MARKETING WAM', { x: 0.4, y: 1.6, w: 9, h: 0.7, fontSize: 36, bold: true, color: 'FFFFFF', fontFace: 'Calibri' });
+    s0.addText(week,  { x: 0.4, y: 2.4, w: 9, h: 0.5, fontSize: 22, color: 'DDDDDD', fontFace: 'Calibri' });
+    s0.addText(wkEnd, { x: 0.4, y: 2.95, w: 9, h: 0.4, fontSize: 16, color: GREY, fontFace: 'Calibri' });
+
+    // Slide 2 — Exec Summary
+    var s1 = pptx.addSlide();
+    s1.background = { color: 'FFFFFF' };
+    s1.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 0.65, fill: { color: 'D97706' } });
+    s1.addText('EXECUTIVE SUMMARY', { x: 0.3, y: 0.1, w: 12, h: 0.45, fontSize: 15, bold: true, color: 'FFFFFF', fontFace: 'Calibri' });
+    s1.addText(getPlainText('content-exec'), { x: 0.4, y: 0.85, w: 12.4, h: 4.5, fontSize: 14, color: DARK, fontFace: 'Calibri', valign: 'top', wrap: true });
+
+    // Slide 3 — KPI Speaker Notes
+    var s2 = pptx.addSlide();
+    s2.background = { color: 'FFFFFF' };
+    s2.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 0.65, fill: { color: RED } });
+    s2.addText('KPI SCORECARD — SPEAKER NOTES', { x: 0.3, y: 0.1, w: 10, h: 0.45, fontSize: 15, bold: true, color: 'FFFFFF', fontFace: 'Calibri' });
+    s2.addText('SLIDE 1', { x: 11, y: 0.1, w: 2, h: 0.45, fontSize: 11, color: 'FFCCCC', fontFace: 'Calibri', align: 'right' });
+    s2.addText(toRuns(getPlainText('content-kpi'), RED), { x: 0.4, y: 0.85, w: 12.4, h: 4.5, fontFace: 'Calibri', valign: 'top', wrap: true });
+
+    // Slide 4 — Paid Media Intel
+    var s3 = pptx.addSlide();
+    s3.background = { color: 'FFFFFF' };
+    s3.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 0.65, fill: { color: BLUE } });
+    s3.addText('PAID MEDIA & MARKET INTELLIGENCE', { x: 0.3, y: 0.1, w: 10, h: 0.45, fontSize: 15, bold: true, color: 'FFFFFF', fontFace: 'Calibri' });
+    s3.addText('SLIDE 2', { x: 11, y: 0.1, w: 2, h: 0.45, fontSize: 11, color: 'CCDAFF', fontFace: 'Calibri', align: 'right' });
+    s3.addText(toRuns(getPlainText('content-media'), BLUE), { x: 0.4, y: 0.85, w: 12.4, h: 4.5, fontFace: 'Calibri', valign: 'top', wrap: true });
+
+    // Slide 5 — Next Actions
+    var s4 = pptx.addSlide();
+    s4.background = { color: 'FFFFFF' };
+    s4.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 0.65, fill: { color: GRN } });
+    s4.addText('NEXT ACTIONS & RECOMMENDATIONS', { x: 0.3, y: 0.1, w: 12, h: 0.45, fontSize: 15, bold: true, color: 'FFFFFF', fontFace: 'Calibri' });
+    var actionLines = getPlainText('content-actions').split('\n').filter(function(l) { return l.trim(); });
+    var actRuns = [];
+    for (var i = 0; i < actionLines.length; i++) {
+      var clean = actionLines[i].replace(/\*\*(.+?)\*\*/g, '$1');
+      actRuns.push({ text: (i + 1) + '. ' + clean + '\n\n', options: { color: DARK, fontSize: 12 } });
+    }
+    s4.addText(actRuns.length ? actRuns : getPlainText('content-actions'), { x: 0.4, y: 0.85, w: 12.4, h: 4.5, fontFace: 'Calibri', valign: 'top', wrap: true });
+
+    var filename = (week + '_WAM_Brief').replace(/[^a-zA-Z0-9_]/g, '_') + '.pptx';
+    await pptx.writeFile({ fileName: filename });
+
+  } catch(e) {
+    alert('PPT export failed: ' + e.message);
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span class="export-icon">&#9638;</span> Download PPT';
+  }
+}
+
+// ── EXPORT TO WORD ──
+async function exportWord() {
+  const btn = document.getElementById('btn-word');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="export-icon">&#8801;</span> Generating…';
+
+  const week  = document.getElementById('out-title').textContent || 'WAM Brief';
+  const wkEnd = document.getElementById('out-week').textContent || '';
+
+  try {
+    var D = docx;
+
+    function makeParas(rawText, accentHex) {
+      var paras = [];
+      var lines = rawText.split('\n');
+      for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].trim();
+        if (!line) { paras.push(new D.Paragraph({ text: '' })); continue; }
+        var clean = line.replace(/^###\s*/, '').replace(/\*\*(.+?)\*\*/g, '$1');
+        var isHead = line.indexOf('###') === 0 || /^(Opening|Spend|Awareness|Engagement|Consideration|Conversion|Advocacy|What|Paid Media|Search|Social|Competitor|Beauty|Macro)/i.test(line);
+        if (isHead) {
+          paras.push(new D.Paragraph({
+            children: [new D.TextRun({ text: clean, bold: true, color: accentHex, size: 26 })],
+            spacing: { before: 180, after: 60 }
+          }));
+        } else {
+          paras.push(new D.Paragraph({
+            children: [new D.TextRun({ text: clean, size: 22, color: '1A1814' })],
+            spacing: { after: 60 }
+          }));
+        }
+      }
+      return paras;
+    }
+
+    function sectionBanner(title, hex) {
+      return new D.Paragraph({
+        children: [new D.TextRun({ text: title, bold: true, color: 'FFFFFF', size: 28 })],
+        shading: { type: D.ShadingType.SOLID, color: hex, fill: hex },
+        spacing: { before: 320, after: 120 }
+      });
+    }
+
+    var doc = new D.Document({
+      sections: [{
+        children: [
+          new D.Paragraph({ children: [new D.TextRun({ text: 'MARKETING WAM', bold: true, size: 56, color: 'C8392B' })], spacing: { after: 100 } }),
+          new D.Paragraph({ children: [new D.TextRun({ text: week, size: 36, color: '1A1814' })], spacing: { after: 80 } }),
+          new D.Paragraph({ children: [new D.TextRun({ text: wkEnd, size: 24, color: '8A857C' })], spacing: { after: 400 } }),
+          sectionBanner('EXECUTIVE SUMMARY', 'D97706'),
+          ...makeParas(getPlainText('content-exec'), 'D97706'),
+          sectionBanner('KPI SCORECARD — SPEAKER NOTES (Slide 1)', 'C8392B'),
+          ...makeParas(getPlainText('content-kpi'), 'C8392B'),
+          sectionBanner('PAID MEDIA & MARKET INTELLIGENCE (Slide 2)', '2B5BE8'),
+          ...makeParas(getPlainText('content-media'), '2B5BE8'),
+          sectionBanner('NEXT ACTIONS & RECOMMENDATIONS', '1A7A4A'),
+          ...makeParas(getPlainText('content-actions'), '1A7A4A'),
+        ]
+      }]
+    });
+
+    var blob = await D.Packer.toBlob(doc);
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = (week + '_WAM_Brief').replace(/[^a-zA-Z0-9_]/g, '_') + '.docx';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+  } catch(e) {
+    alert('Word export failed: ' + e.message);
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span class="export-icon">&#8801;</span> Download Word';
+  }
+}
+</script>
+</body>
+</html>
